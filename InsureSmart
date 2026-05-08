@@ -1,0 +1,168 @@
+-- Създаване на базата данни
+CREATE DATABASE InsuranceDB;
+USE InsuranceDB;
+
+-- Таблица за клиенти
+CREATE TABLE Customers (
+    CustomerID INT AUTO_INCREMENT PRIMARY KEY,
+    FirstName VARCHAR(50) NOT NULL,
+    LastName VARCHAR(50) NOT NULL,
+    Email VARCHAR(100) UNIQUE NOT NULL,
+    PhoneNumber VARCHAR(15),
+    Address VARCHAR(255),
+    City VARCHAR(50),
+    Country VARCHAR(50),
+    DateOfBirth DATE,
+    RegistrationDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Таблица за полици
+CREATE TABLE Policies (
+    PolicyID INT AUTO_INCREMENT PRIMARY KEY,
+    PolicyNumber VARCHAR(20) UNIQUE NOT NULL,
+    CustomerID INT,
+    PolicyType ENUM('Health', 'Car', 'Home', 'Life', 'Travel') NOT NULL,
+    StartDate DATE NOT NULL,
+    EndDate DATE NOT NULL,
+    PremiumAmount DECIMAL(10, 2) NOT NULL,
+    CoverageAmount DECIMAL(15, 2) NOT NULL,
+    Status ENUM('Active', 'Expired', 'Cancelled') DEFAULT 'Active',
+    FOREIGN KEY (CustomerID) REFERENCES Customers(CustomerID)
+);
+
+-- Таблица за искове
+CREATE TABLE Claims (
+    ClaimID INT AUTO_INCREMENT PRIMARY KEY,
+    PolicyID INT,
+    ClaimDate DATE NOT NULL,
+    ClaimAmount DECIMAL(15, 2) NOT NULL,
+    ClaimStatus ENUM('Pending', 'Approved', 'Rejected') DEFAULT 'Pending',
+    Description TEXT,
+    FOREIGN KEY (PolicyID) REFERENCES Policies(PolicyID)
+);
+
+-- Таблица за плащания
+CREATE TABLE Payments (
+    PaymentID INT AUTO_INCREMENT PRIMARY KEY,
+    PolicyID INT,
+    PaymentDate DATE NOT NULL,
+    Amount DECIMAL(10, 2) NOT NULL,
+    PaymentMethod ENUM('Credit Card', 'Bank Transfer', 'Cash') NOT NULL,
+    FOREIGN KEY (PolicyID) REFERENCES Policies(PolicyID)
+);
+
+
+
+-- Вмъкване на клиенти
+INSERT INTO Customers (FirstName, LastName, Email, PhoneNumber, Address, City, Country, DateOfBirth)
+VALUES
+('John', 'Doe', 'john.doe@example.com', '123456789', '123 Main St', 'New York', 'USA', '1985-05-15'),
+('Jane', 'Smith', 'jane.smith@example.com', '987654321', '456 Elm St', 'Los Angeles', 'USA', '1990-07-20'),
+('Ivan', 'Petrov', 'ivan.petrov@example.com', '555123456', '789 Oak St', 'Sofia', 'Bulgaria', '1980-03-10');
+
+-- Вмъкване на полици
+INSERT INTO Policies (PolicyNumber, CustomerID, PolicyType, StartDate, EndDate, PremiumAmount, CoverageAmount)
+VALUES
+('POL123', 1, 'Car', '2023-01-01', '2024-01-01', 500.00, 20000.00),
+('POL124', 2, 'Health', '2023-02-01', '2024-02-01', 300.00, 10000.00),
+('POL125', 3, 'Home', '2023-03-01', '2024-03-01', 400.00, 50000.00);
+
+-- Вмъкване на искове
+INSERT INTO Claims (PolicyID, ClaimDate, ClaimAmount, ClaimStatus, Description)
+VALUES
+(1, '2023-05-01', 1500.00, 'Pending', 'Car accident on highway'),
+(2, '2023-06-10', 2000.00, 'Approved', 'Medical expenses for surgery'),
+(3, '2023-07-15', 10000.00, 'Rejected', 'Home flood damage');
+
+-- Вмъкване на плащания
+INSERT INTO Payments (PolicyID, PaymentDate, Amount, PaymentMethod)
+VALUES
+(1, '2023-01-05', 500.00, 'Credit Card'),
+(2, '2023-02-05', 300.00, 'Bank Transfer'),
+(3, '2023-03-05', 400.00, 'Cash');
+
+-----Извличане на всички клиенти и техните полици
+
+SELECT 
+    c.CustomerID, 
+    CONCAT(c.FirstName, ' ', c.LastName) AS FullName, 
+    p.PolicyNumber, 
+    p.PolicyType, 
+    p.StartDate, 
+    p.EndDate, 
+    p.Status
+FROM 
+    Customers c
+JOIN 
+    Policies p ON c.CustomerID = p.CustomerID;
+
+------ Извличане на всички активни полици
+
+
+SELECT 
+    PolicyNumber, 
+    PolicyType, 
+    PremiumAmount, 
+    CoverageAmount 
+FROM 
+    Policies
+WHERE 
+    Status = 'Active';
+
+
+-------Извличане на всички искове с информация за полиците
+
+
+SELECT 
+    cl.ClaimID, 
+    cl.ClaimDate, 
+    cl.ClaimAmount, 
+    cl.ClaimStatus, 
+    cl.Description, 
+    p.PolicyNumber, 
+    p.PolicyType
+FROM 
+    Claims cl
+JOIN 
+    Policies p ON cl.PolicyID = p.PolicyID;
+
+
+
+-------Извличане на общата сума на плащанията по полици
+SELECT 
+    PolicyID, 
+    SUM(Amount) AS TotalPayments
+FROM 
+    Payments
+GROUP BY 
+    PolicyID;
+
+
+------Извличане на клиенти с изтекли полици
+
+SELECT 
+    c.CustomerID, 
+    CONCAT(c.FirstName, ' ', c.LastName) AS FullName, 
+    p.PolicyNumber, 
+    p.EndDate
+FROM 
+    Customers c
+JOIN 
+    Policies p ON c.CustomerID = p.CustomerID
+WHERE 
+    p.EndDate < CURDATE();
+
+------Извличане на клиенти с одобрени искове
+
+SELECT 
+    DISTINCT c.CustomerID, 
+    CONCAT(c.FirstName, ' ', c.LastName) AS FullName
+FROM 
+    Customers c
+JOIN 
+    Policies p ON c.CustomerID = p.CustomerID
+JOIN 
+    Claims cl ON p.PolicyID = cl.PolicyID
+WHERE 
+    cl.ClaimStatus = 'Approved';
+
